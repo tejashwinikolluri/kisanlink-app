@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>KisanLink — Farm to Fork App</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <script src="https://unpkg.com/html5-qrcode/minified/html5-qrcode.min.js"></script>
+  <style>
+    body{font-family:system-ui,Segoe UI,Roboto,Arial;margin:0;background:#f1f5f9;color:#0f172a}
+    header{background:#15803d;color:white;padding:12px 18px}
+    header h1{margin:0;font-size:20px}
+    nav{margin-top:6px;display:flex;gap:6px;flex-wrap:wrap}
+    .container{max-width:1000px;margin:18px auto;padding:0 16px}
+    .card{background:white;border-radius:8px;padding:14px;margin-bottom:14px;box-shadow:0 2px 8px rgba(2,6,23,0.08)}
+    button{background:#10b981;color:white;border:0;padding:8px 12px;border-radius:6px;cursor:pointer}
+    nav button{background:#166534}
+    input,textarea{width:100%;padding:8px;margin-top:6px;border:1px solid #e2e8f0;border-radius:6px}
+    .small{font-size:13px;color:#475569}
+    .product{border:1px solid #e2e8f0;padding:10px;border-radius:8px;display:flex;gap:10px;align-items:center;margin-bottom:8px}
+    .thumb{width:80px;height:70px;background:#f3f4f6;display:flex;align-items:center;justify-content:center;border-radius:6px;overflow:hidden}
+    .muted{color:#64748b}
+    img{max-width:100%;height:auto}
+    .title{font-weight:bold;margin-bottom:6px}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container">
+      <h1>🌾 KisanLink App</h1>
+      <nav>
+        <button onclick="setView('home')">Home</button>
+        <button onclick="setView('farmer')">Farmer</button>
+        <button onclick="setView('consumer')">Consumer</button>
+        <button onclick="setView('orders')">Orders</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- HOME -->
+    <section id="view-home" class="card">
+      <h2>Welcome to KisanLink</h2>
+      <p>A farm-to-fork demo app:</p>
+      <ul>
+        <li>👨‍🌾 <b>Farmers</b> can register, pay ₹99, and list produce with a UPI QR for payment.</li>
+        <li>🛒 <b>Consumers</b> can browse fresh produce, add to cart, and checkout via PhonePe.</li>
+        <li>📦 <b>Orders</b> are tracked so farmers know what to deliver.</li>
+      </ul>
+      <div style="margin-top:10px">
+        <button onclick="setView('farmer')">👨‍🌾 Farmer</button>
+        <button onclick="setView('consumer')" style="margin-left:8px">🛒 Consumer</button>
+      </div>
+    </section>
+
+    <!-- FARMER -->
+    <section id="view-farmer" style="display:none">
+      <div class="card">
+        <h2>Farmer Registration</h2>
+        <label>Name<input id="farmerName"></label>
+        <label>Village<input id="farmerVillage"></label>
+        <label>Phone<input id="farmerPhone"></label>
+        <label>UPI ID<input id="farmerUpi" placeholder="farmer@upi"></label>
+        <div style="margin-top:10px">
+          <button id="btnRegister">Pay ₹99 & Register</button>
+        </div>
+        <div id="registeredInfo" class="small muted" style="margin-top:10px"></div>
+      </div>
+
+      <div class="card">
+        <h2>Add Product</h2>
+        <label>Product Name<input id="prodName"></label>
+        <label>Quantity<input id="prodQty"></label>
+        <label>Price (₹)<input id="prodPrice" type="number"></label>
+        <label>Description<textarea id="prodDesc"></textarea></label>
+        <label>Image URL<input id="prodImg" placeholder="https://..."></label>
+        <button id="btnAddProd">Add Product</button>
+      </div>
+
+      <div class="card">
+        <h3>Your Products</h3>
+        <div id="myProducts" class="small muted">No products yet.</div>
+      </div>
+
+      <div class="card">
+        <h3>My UPI QR</h3>
+        <img id="upiQrImg" style="display:none;width:150px;height:150px;background:white;padding:8px;border-radius:6px" />
+        <div id="upiQrText" class="small muted"></div>
+      </div>
+    </section>
+
+    <!-- CONSUMER -->
+    <section id="view-consumer" style="display:none">
+      <div class="card">
+        <h2>Marketplace</h2>
+        <div id="marketplace" class="small muted">No products listed.</div>
+      </div>
+      <div class="card">
+        <h2>Cart</h2>
+        <div id="cartItems" class="small muted">Cart empty.</div>
+        <button id="btnCheckout">Checkout</button>
+      </div>
+      <div class="card">
+        <h2>Checkout</h2>
+        <label>Your Name<input id="buyerName"></label>
+        <label>Address<textarea id="buyerAddr"></textarea></label>
+        <button id="btnPay">Pay & Place Order</button>
+      </div>
+    </section>
+
+    <!-- ORDERS -->
+    <section id="view-orders" style="display:none">
+      <div class="card">
+        <h2>Orders</h2>
+        <div id="ordersList" class="small muted">No orders yet.</div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // Local storage helper
+    const store={get:(k,d)=>JSON.parse(localStorage.getItem(k)||JSON.stringify(d)),set:(k,v)=>localStorage.setItem(k,JSON.stringify(v))};
+    let farmer=store.get("farmer",null);
+    let products=store.get("products",[]);
+    let cart=store.get("cart",[]);
+    let orders=store.get("orders",[]);
+
+    function setView(v){["home","farmer","consumer","orders"].forEach(id=>document.getElementById("view-"+id).style.display=(id===v?"block":"none"));render();}
+
+    // Farmer Register
+    document.getElementById("btnRegister").onclick=()=>{
+      const name=document.getElementById("farmerName").value;
+      const village=document.getElementById("farmerVillage").value;
+      const phone=document.getElementById("farmerPhone").value;
+      const upi=document.getElementById("farmerUpi").value;
+      if(!name||!upi) return alert("Enter name and UPI");
+      if(!confirm("Mock pay ₹99 subscription?")) return;
+      farmer={id:"f"+Date.now(),name,village,phone,upi};
+      store.set("farmer",farmer);
+      alert("Farmer registered!");
+      render();
+    };
+
+    // Add Product
+    document.getElementById("btnAddProd").onclick=()=>{
+      if(!farmer) return alert("Register farmer first");
+      const name=document.getElementById("prodName").value;
+      const qty=document.getElementById("prodQty").value;
+      const price=parseFloat(document.getElementById("prodPrice").value);
+      const desc=document.getElementById("prodDesc").value;
+      const img=document.getElementById("prodImg").value;
+      if(!name||!qty||!price) return alert("Fill product details");
+      products.push({id:"p"+Date.now(),farmer:farmer.name,name,qty,price,desc,img});
+      store.set("products",products);
+      render();
+    };
+
+    // Add to cart
+    window.addCart=id=>{
+      const p=products.find(x=>x.id===id);
+      cart.push(p);
+      store.set("cart",cart);
+      render();
+    };
+
+    // Checkout
+    document.getElementById("btnCheckout").onclick=()=>{
+      if(cart.length===0) return alert("Cart empty");
+      setView("consumer");
+      alert("Fill checkout details and click Pay");
+    };
+    document.getElementById("btnPay").onclick=()=>{
+      const name=document.getElementById("buyerName").value;
+      const addr=document.getElementById("buyerAddr").value;
+      if(!name||!addr) return alert("Enter name & address");
+      const total=cart.reduce((s,p)=>s+p.price,0);
+      const order={id:"o"+Date.now(),items:cart,total,customer:name,address:addr,time:new Date().toLocaleString()};
+      orders.push(order);
+      store.set("orders",orders);
+      cart=[];store.set("cart",cart);
+      alert("Order placed! Pay farmer via QR.");
+      render();
+    };
+
+    // Render function
+    function render(){
+      // Farmer info
+      if(farmer){
+        document.getElementById("registeredInfo").innerText=`Registered: ${farmer.name}, ${farmer.village}, ${farmer.upi}`;
+        const uri=`upi://pay?pa=${farmer.upi}&pn=${farmer.name}&am=99&cu=INR`;
+        document.getElementById("upiQrImg").src=`https://chart.googleapis.com/chart?cht=qr&chs=200x200&chl=${encodeURIComponent(uri)}`;
+        document.getElementById("upiQrImg").style.display="block";
+        document.getElementById("upiQrText").innerText=uri;
+      }
+      // Farmer products
+      const my=farmer?products.filter(p=>p.farmer===farmer.name):[];
+      document.getElementById("myProducts").innerHTML=my.length?my.map(p=>`${p.name} • ₹${p.price}`).join("<br>"):"No products yet.";
+      // Marketplace
+      document.getElementById("marketplace").innerHTML=products.length?products.map(p=>`
+        <div class="product">
+          <div class="thumb">${p.img?`<img src="${p.img}" style="width:100%;height:100%;object-fit:cover">`:"No image"}</div>
+          <div style="flex:1">
+            <div class="title">${p.name}</div>
+            <div class="small muted">${p.qty} • ₹${p.price} • Seller: ${p.farmer}</div>
+          </div>
+          <button onclick="addCart('${p.id}')">Add</button>
+        </div>`).join(""):"No products yet.";
+      // Cart
+      document.getElementById("cartItems").innerHTML=cart.length?cart.map((p,i)=>`${i+1}. ${p.name} • ₹${p.price}`).join("<br>"):"Cart empty.";
+      // Orders
+      document.getElementById("ordersList").innerHTML=orders.length?orders.map(o=>`
+        <div class="card">
+          <div><b>Order ${o.id}</b> • ₹${o.total}</div>
+          <div class="small muted">${o.time}</div>
+          <div class="small">Customer: ${o.customer}</div>
+          <div class="small">Address: ${o.address}</div>
+          <ul>${o.items.map(it=>`<li>${it.name} • ₹${it.price} • Seller: ${it.farmer}</li>`).join("")}</ul>
+        </div>`).join(""):"No orders yet.";
+    }
+    render();
+  </script>
+</body>
+</html>
